@@ -20,6 +20,11 @@
             "Componenta\\Stdlib\\Tests\\": "tests/"
         }
     },
+    "extra": {
+        "branch-alias": {
+            "dev-refactor/unified-application-build-2026-11-27": "1.0.x-dev"
+        }
+    },
     "config": {
         "sort-packages": true,
         "allow-plugins": {
