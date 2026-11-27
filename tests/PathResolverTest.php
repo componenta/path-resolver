@@ -20,3 +20,16 @@ it('normalizes windows paths', function (): void {
     expect($resolver->baseDir)->toBe('C:/www/app')
         ->and($resolver->resolve('var\\cache'))->toBe('C:/www/app/var/cache');
 });
+
+it('preserves filesystem roots when resolving the project directory and children', function (string $input, string $root, string $child): void {
+    $resolver = new PathResolver($input);
+
+    expect($resolver->baseDir)->toBe($root)
+        ->and($resolver->resolve(''))->toBe($root)
+        ->and($resolver->resolve('var/cache'))->toBe($child);
+})->with([
+    'POSIX root' => ['/', '/', '/var/cache'],
+    'normalized POSIX root' => ['/project/..', '/', '/var/cache'],
+    'Windows drive root' => ['C:/', 'C:/', 'C:/var/cache'],
+    'normalized Windows drive root' => ['C:\\project\\..', 'C:/', 'C:/var/cache'],
+]);

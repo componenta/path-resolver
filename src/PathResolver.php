@@ -21,7 +21,7 @@ final readonly class PathResolver implements PathResolverInterface
             throw new InvalidArgumentException(sprintf('Project root must be absolute, got: %s', $root));
         }
 
-        $this->baseDir = rtrim($root, '/');
+        $this->baseDir = $root;
     }
 
     public function resolve(string $path): string
@@ -34,7 +34,7 @@ final readonly class PathResolver implements PathResolverInterface
             return self::normalize($path);
         }
 
-        return $this->baseDir . '/' . ltrim(self::normalize($path), '/');
+        return rtrim($this->baseDir, '/') . '/' . ltrim(self::normalize($path), '/');
     }
 
     private static function normalize(string $path): string
