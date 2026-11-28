@@ -20,7 +20,7 @@ final readonly class PathResolver implements PathResolverInterface
             throw new InvalidArgumentException('Project root must be absolute.');
         }
 
-        $this->baseDir = self::normalize($root);
+        $this->baseDir = self::normalizeAbsolute($root);
     }
 
     public function resolve(string $path): string
@@ -31,10 +31,10 @@ final readonly class PathResolver implements PathResolverInterface
 
         $path = self::prepare($path);
         if (self::isAbsolute($path)) {
-            return self::normalize($path);
+            return self::normalizeAbsolute($path);
         }
 
-        return self::normalize(rtrim($this->baseDir, '/') . '/' . $path);
+        return self::normalizeAbsolute(rtrim($this->baseDir, '/') . '/' . $path);
     }
 
     private static function prepare(string $path): string
@@ -51,10 +51,9 @@ final readonly class PathResolver implements PathResolverInterface
         return $path;
     }
 
-    private static function normalize(string $path): string
+    /** Normalize an already prepared absolute path. */
+    private static function normalizeAbsolute(string $path): string
     {
-        $path = self::prepare($path);
-        $prefix = '';
         if (str_starts_with($path, '//') && !str_starts_with($path, '///')) {
             // The server and share are the UNC root, not removable path segments.
             if (preg_match('#\A//([^/]+)/([^/]+)(?:/|\z)#', $path, $matches) !== 1
@@ -65,8 +64,8 @@ final readonly class PathResolver implements PathResolverInterface
 
             $prefix = '//' . $matches[1] . '/' . $matches[2] . '/';
             $path = substr($path, strlen($matches[0]));
-        } elseif (preg_match('#\A([a-zA-Z]:/|/)#', $path, $matches) === 1) {
-            $prefix = $matches[1];
+        } else {
+            $prefix = $path[0] === '/' ? '/' : substr($path, 0, 3);
             $path = substr($path, strlen($prefix));
         }
 
@@ -77,10 +76,8 @@ final readonly class PathResolver implements PathResolverInterface
             }
 
             if ($segment === '..') {
-                if ($segments !== [] && end($segments) !== '..') {
+                if ($segments !== []) {
                     array_pop($segments);
-                } elseif ($prefix === '') {
-                    $segments[] = '..';
                 }
 
                 continue;

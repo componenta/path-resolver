@@ -95,3 +95,24 @@ it('rejects malformed or ambiguous input paths', function (string $path): void {
     'UNC parent server' => ['//../share'],
     'Windows device namespace' => ['//?/C:/file'],
 ]);
+
+it('keeps normalized absolute paths idempotent and preserves ordinary segment bytes', function (string $root, string $path, string $expected): void {
+    $resolver = new PathResolver($root);
+
+    expect($resolver->resolve($path))->toBe($expected)
+        ->and($resolver->resolve($expected))->toBe($expected);
+})->with([
+    'POSIX root parent' => ['/', '..', '/'],
+    'drive root parent' => ['c:/', '..', 'c:/'],
+    'UNC root parent and case' => ['//SERVER/Share/', '..', '//SERVER/Share/'],
+    'zero segment' => ['/app', '0', '/app/0'],
+    'newline byte' => ['/app', "a\n", "/app/a\n"],
+    'ordinary trailing dots' => ['/app', 'a..', '/app/a..'],
+    'three dots' => ['/app', '...', '/app/...'],
+    'absolute POSIX root' => ['/app', '/', '/'],
+    'absolute drive root' => ['/app', 'c:/', 'c:/'],
+    'absolute UNC root' => ['/app', '\\\\server\\share', '//server/share/'],
+    'zero after parent segment' => ['/app', '/a/../0', '/0'],
+    'deep parent path' => ['/app', str_repeat('../', 10000), '/'],
+    'POSIX absolute path with drive base' => ['C:/app', '/relative-to-drive', '/relative-to-drive'],
+]);
