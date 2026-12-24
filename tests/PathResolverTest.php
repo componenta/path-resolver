@@ -21,6 +21,33 @@ it('normalizes windows paths', function (): void {
         ->and($resolver->resolve('var\\cache'))->toBe('C:/www/app/var/cache');
 });
 
+it('distinguishes drive and share roots even when PCRE is limited', function (): void {
+    $resolver = new PathResolver('/app');
+    $jit = ini_set('pcre.jit', '0');
+    $limit = ini_set('pcre.backtrack_limit', '0');
+    $results = [];
+    try {
+        foreach (['C:cache', 'D:', 'c:\\cache', '//host/share/file', '1:/local'] as $path) {
+            try {
+                $results[] = $resolver->resolve($path);
+            } catch (\InvalidArgumentException) {
+                $results[] = null;
+            }
+        }
+    } finally {
+        if ($limit !== false) {
+            ini_set('pcre.backtrack_limit', $limit);
+        }
+        if ($jit !== false) {
+            ini_set('pcre.jit', $jit);
+        }
+    }
+
+    expect($jit)->not->toBeFalse()
+        ->and($limit)->not->toBeFalse()
+        ->and($results)->toBe([null, null, 'c:/cache', '//host/share/file', '/app/1:/local']);
+});
+
 it('preserves filesystem roots when resolving the project directory and children', function (string $input, string $root, string $child): void {
     $resolver = new PathResolver($input);
 

@@ -43,12 +43,7 @@ final readonly class PathResolver implements PathResolverInterface
             throw new InvalidArgumentException('Paths must not contain NUL bytes.');
         }
 
-        $path = str_replace('\\', '/', $path);
-        if (preg_match('/\A[a-zA-Z]:(?!\/)/', $path) === 1) {
-            throw new InvalidArgumentException('Drive-relative paths are ambiguous.');
-        }
-
-        return $path;
+        return str_replace('\\', '/', $path);
     }
 
     /** Normalize an already prepared absolute path. */
@@ -56,14 +51,16 @@ final readonly class PathResolver implements PathResolverInterface
     {
         if (str_starts_with($path, '//') && !str_starts_with($path, '///')) {
             // The server and share are the UNC root, not removable path segments.
-            if (preg_match('#\A//([^/]+)/([^/]+)(?:/|\z)#', $path, $matches) !== 1
-                || in_array($matches[1], ['.', '..', '?'], true)
-                || in_array($matches[2], ['.', '..'], true)) {
+            $parts = explode('/', substr($path, 2), 3);
+            $server = $parts[0];
+            $share = $parts[1] ?? '';
+            if (in_array($server, ['', '.', '..', '?'], true)
+                || in_array($share, ['', '.', '..'], true)) {
                 throw new InvalidArgumentException('UNC path must contain a server and share.');
             }
 
-            $prefix = '//' . $matches[1] . '/' . $matches[2] . '/';
-            $path = substr($path, strlen($matches[0]));
+            $prefix = '//' . $server . '/' . $share . '/';
+            $path = $parts[2] ?? '';
         } else {
             $prefix = $path[0] === '/' ? '/' : substr($path, 0, 3);
             $path = substr($path, strlen($prefix));
@@ -91,6 +88,18 @@ final readonly class PathResolver implements PathResolverInterface
 
     private static function isAbsolute(string $path): bool
     {
-        return str_starts_with($path, '/') || preg_match('#\A[a-zA-Z]:/#', $path) === 1;
+        if (str_starts_with($path, '/')) {
+            return true;
+        }
+
+        if (($path[1] ?? '') !== ':' || !str_contains('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz', $path[0])) {
+            return false;
+        }
+
+        if (($path[2] ?? '') !== '/') {
+            throw new InvalidArgumentException('Drive-relative paths are ambiguous.');
+        }
+
+        return true;
     }
 }
